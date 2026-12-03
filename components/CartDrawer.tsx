@@ -51,7 +51,14 @@ export default function CartDrawer() {
             </article>
           ))}
         </div>
-        {cart.length > 0 && <div className="cart-footer"><div><span>Subtotal</span><strong>${subtotal.toFixed(2)}</strong></div><p>Shipping and taxes calculated at checkout.</p><Link href="/checkout/account" className="checkout-button" onClick={() => { setCartOpen(false); setMobileMenuOpen(false); }}>Checkout</Link></div>}
+        <div className="cart-footer">
+          {cart.length > 0 && <>
+            <div><span>Subtotal</span><strong>${subtotal.toFixed(2)}</strong></div>
+            <p>Shipping and taxes calculated at checkout.</p>
+            <Link href="/checkout/account" className="checkout-button" onClick={() => { setCartOpen(false); setMobileMenuOpen(false); }}>Checkout</Link>
+          </>}
+          <Link href="/orders" className="button outline" style={{ width: "100%", marginTop: 8 }} onClick={() => { setCartOpen(false); setMobileMenuOpen(false); }}>View Orders</Link>
+        </div>
       </aside>
     </>
   );
