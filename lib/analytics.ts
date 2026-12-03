@@ -27,7 +27,9 @@ export function trackGAEvent(eventName: AnalyticsEvent, parameters: Record<strin
   window.gtag = window.gtag ?? function () {
     window.dataLayer?.push(arguments);
   };
-  window.gtag("event", eventName, parameters);
+  window.gtag("event", eventName, process.env.NODE_ENV !== "production"
+    ? { ...parameters, debug_mode: true }
+    : parameters);
 }
 
 export function trackProductEvent(eventName: "add_to_cart" | "add_to_wishlist", product: Product, quantity = 1) {
