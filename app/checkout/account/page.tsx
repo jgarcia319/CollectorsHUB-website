@@ -7,27 +7,41 @@ import { useStore } from "@/app/providers";
 
 export default function CheckoutAccountPage() {
   const router = useRouter();
-  const { cart, isSignedIn, account, signIn } = useStore();
+  const { cart, isSignedIn, signIn, signUp } = useStore();
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (isSignedIn) router.replace("/checkout");
   }, [isSignedIn, router]);
 
-  const submitLogin = (event: FormEvent<HTMLFormElement>) => {
+  const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setError("");
+    setMessage("");
+    setSubmitting(true);
     const data = new FormData(event.currentTarget);
-    const email = String(data.get("email") || "");
-    signIn({ name: email.split("@")[0], email });
-  };
-
-  const submitSignup = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    signIn({
-      name: String(data.get("name") || ""),
-      email: String(data.get("email") || "")
-    });
+    const email = String(data.get("email") || "").trim();
+    try {
+      if (mode === "login") {
+        await signIn(email, String(data.get("password") || ""));
+      } else {
+        const requiresConfirmation = await signUp(
+          String(data.get("name") || "").trim(),
+          email,
+          String(data.get("password") || "")
+        );
+        if (requiresConfirmation) {
+          setMessage("Account created. Confirm your email, then sign in to continue checkout.");
+        }
+      }
+    } catch (authError) {
+      setError(authError instanceof Error ? authError.message : "Could not authenticate your account.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (cart.length === 0) {
@@ -48,25 +62,19 @@ export default function CheckoutAccountPage() {
         <section className="checkout-account-option">
           <p className="eyebrow">Returning collector</p>
           <div className="checkout-mode-tabs">
-            <button type="button" className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Sign in</button>
-            <button type="button" className={mode === "signup" ? "active" : ""} onClick={() => setMode("signup")}>Create account</button>
+            <button type="button" className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setError(""); setMessage(""); }}>Sign in</button>
+            <button type="button" className={mode === "signup" ? "active" : ""} onClick={() => { setMode("signup"); setError(""); setMessage(""); }}>Create account</button>
           </div>
           <h2>{mode === "login" ? "Sign in" : "Create account"}</h2>
           <p>{mode === "login" ? "Continue with your saved details and view this purchase in your order history." : "Create an account now, finish checkout, and keep this purchase in your order history."}</p>
-          {mode === "login" ? (
-          <form className="checkout-login-form" onSubmit={submitLogin}>
+          <form className="checkout-login-form" onSubmit={submitAuth}>
+            {mode === "signup" && <label>Full name<input required name="name" autoComplete="name" minLength={2}/></label>}
             <label>Email address<input required name="email" type="email" autoComplete="email"/></label>
-            <label>Password<input required name="password" type="password" autoComplete="current-password"/></label>
-            <button type="submit" className="button primary">Sign in and continue</button>
+            <label>Password<input required name="password" type="password" minLength={8} autoComplete={mode === "login" ? "current-password" : "new-password"}/></label>
+            <button type="submit" className="button primary" disabled={submitting}>{submitting ? "Please wait..." : mode === "login" ? "Sign in and continue" : "Create account and continue"}</button>
+            {message && <p className="account-message" role="status">{message}</p>}
+            {error && <p className="account-message error-message" role="alert" style={{ background: "#fce8e6", color: "#9a1b12" }}>{error}</p>}
           </form>
-          ) : (
-          <form className="checkout-login-form" onSubmit={submitSignup}>
-            <label>Full name<input required name="name" autoComplete="name"/></label>
-            <label>Email address<input required name="email" type="email" autoComplete="email"/></label>
-            <label>Password<input required name="password" type="password" autoComplete="new-password"/></label>
-            <button type="submit" className="button primary">Create account and continue</button>
-          </form>
-          )}
         </section>
         <section className="checkout-account-option guest-option">
           <p className="eyebrow">No account needed</p>
