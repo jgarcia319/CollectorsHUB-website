@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useStore } from "@/app/providers";
+import { trackGAEvent } from "@/lib/analytics";
 import styles from "./account.module.css";
 
 export default function AccountPage() {
@@ -24,10 +25,12 @@ export default function AccountPage() {
     try {
       if (mode === "login") {
         await signIn(email, password);
+        trackGAEvent("login", { method: "email" });
         setMessage("Signed in successfully.");
       } else {
         const name = String(data.get("name") || "").trim();
         const confirmationRequired = await signUp(name, email, password);
+        trackGAEvent("sign_up", { method: "email" });
         setMessage(confirmationRequired
           ? "Account created. Check your email to confirm your address before signing in."
           : "Account created and signed in.");

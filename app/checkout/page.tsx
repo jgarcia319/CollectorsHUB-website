@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useStore } from "@/app/providers";
+import { trackGAEvent } from "@/lib/analytics";
 import ProductVisual from "@/components/ProductVisual";
 
 export default function CheckoutPage() {
@@ -35,6 +36,18 @@ export default function CheckoutPage() {
       city: String(data.get("city") || ""),
       state: String(data.get("state") || ""),
       postalCode: String(data.get("postalCode") || "")
+      });
+      trackGAEvent("demo_order_confirmed", {
+        transaction_id: order.orderNumber,
+        currency: "USD",
+        value: order.total,
+        items: cart.map(({ product, quantity }) => ({
+          item_id: product.id,
+          item_name: product.name,
+          item_category: product.category,
+          price: product.price,
+          quantity
+        }))
       });
       clearCart();
       router.push(`/orders/${order.id}?success=1`);

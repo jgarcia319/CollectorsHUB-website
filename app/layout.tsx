@@ -6,6 +6,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CartDrawer from "@/components/CartDrawer";
 import AddedToCartModal from "@/components/AddedToCartModal";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 
 export const metadata: Metadata = {
   title: { default: "CollectorsHUB | Sports Cards & Collectibles", template: "%s | CollectorsHUB" },
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <main>{children}</main>
           <CartDrawer />
           <AddedToCartModal />
+          <GoogleAnalytics />
           <Footer />
         </Providers>
       </body>

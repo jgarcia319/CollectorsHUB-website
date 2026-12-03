@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getProduct, type Product } from "@/lib/products";
+import { trackProductEvent } from "@/lib/analytics";
 import { getSupabaseClient } from "@/lib/supabase";
 
 type CartItem = { product: Product; quantity: number };
@@ -284,10 +285,17 @@ export default function Providers({ children }: { children: ReactNode }) {
         if (existing) return current.map((item) => item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item);
         return [...current, { product, quantity: 1 }];
       });
+      trackProductEvent("add_to_cart", product);
       setAddedItem(product);
     },
     removeFromCart: (id) => setCart((current) => current.filter((item) => item.product.id !== id)),
-    updateQuantity: (id, quantity) => setCart((current) => quantity < 1 ? current.filter((item) => item.product.id !== id) : current.map((item) => item.product.id === id ? { ...item, quantity } : item)),
+    updateQuantity: (id, quantity) => {
+      const currentItem = cart.find((item) => item.product.id === id);
+      if (currentItem && quantity > currentItem.quantity) {
+        trackProductEvent("add_to_cart", currentItem.product, quantity - currentItem.quantity);
+      }
+      setCart((current) => quantity < 1 ? current.filter((item) => item.product.id !== id) : current.map((item) => item.product.id === id ? { ...item, quantity } : item));
+    },
     clearCart: () => setCart([]),
     savedIds,
     toggleSaved: (id) => {
@@ -300,12 +308,20 @@ export default function Providers({ children }: { children: ReactNode }) {
           ? supabase.from("wishlist_items").delete().eq("user_id", userId).eq("product_id", id)
           : supabase.from("wishlist_items").insert({ user_id: userId, product_id: id });
         void request.then(({ error }) => {
-          if (!error || account?.id !== userId) return;
-          setSavedIds((current) => wasSaved
-            ? Array.from(new Set([...current, id]))
-            : current.filter((savedId) => savedId !== id));
-          setStoreError(`Could not update your wishlist: ${error.message}`);
+          if (account?.id !== userId) return;
+          if (error) {
+            setSavedIds((current) => wasSaved
+              ? Array.from(new Set([...current, id]))
+              : current.filter((savedId) => savedId !== id));
+            setStoreError(`Could not update your wishlist: ${error.message}`);
+          } else if (!wasSaved) {
+            const product = getProduct(id);
+            if (product) trackProductEvent("add_to_wishlist", product);
+          }
         });
+      } else if (!wasSaved) {
+        const product = getProduct(id);
+        if (product) trackProductEvent("add_to_wishlist", product);
       }
     },
     orders,

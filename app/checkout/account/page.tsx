@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { useStore } from "@/app/providers";
+import { trackGAEvent } from "@/lib/analytics";
 
 export default function CheckoutAccountPage() {
   const router = useRouter();
@@ -27,12 +28,14 @@ export default function CheckoutAccountPage() {
     try {
       if (mode === "login") {
         await signIn(email, String(data.get("password") || ""));
+        trackGAEvent("login", { method: "email" });
       } else {
         const requiresConfirmation = await signUp(
           String(data.get("name") || "").trim(),
           email,
           String(data.get("password") || "")
         );
+        trackGAEvent("sign_up", { method: "email" });
         if (requiresConfirmation) {
           setMessage("Account created. Confirm your email, then sign in to continue checkout.");
         }
