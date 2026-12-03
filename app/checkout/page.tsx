@@ -19,7 +19,11 @@ export default function CheckoutPage() {
     if (cart.length === 0) return;
     setSubmitting(true);
     setError("");
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    form.querySelectorAll<HTMLInputElement>("[data-payment-field]").forEach((input) => {
+      input.value = "";
+    });
     try {
       const order = await addOrder({
       createdAt: new Date().toISOString(),
@@ -49,10 +53,11 @@ export default function CheckoutPage() {
     <div className="inner-page">
       <header className="page-header compact"><p className="eyebrow">Demo checkout</p><h1>Almost <em>yours.</em></h1></header>
       <p className="demo-note">{isSignedIn ? "This prototype saves a demo order to your Supabase account. No payment is taken." : "Guest demo orders are kept only for this browser session. Sign in to save an order to your account. No payment is taken."}</p>
-      <form className="checkout-layout" onSubmit={submitOrder}>
+      <form className="checkout-layout" onSubmit={submitOrder} autoComplete="off">
         <div className="checkout-fields">
           <section><p className="step-number">01</p><div><h2>Contact</h2><label>Email address<input required name="email" type="email" autoComplete="email" defaultValue={account?.email || ""} placeholder="you@example.com"/></label></div></section>
           <section><p className="step-number">02</p><div><h2>Shipping address</h2><div className="field-grid"><label>Full name<input required name="name" autoComplete="name" defaultValue={account?.name || ""}/></label><label>Address<input required name="address" autoComplete="street-address"/></label><label>City<input required name="city" autoComplete="address-level2"/></label><label>State<input required name="state" autoComplete="address-level1"/></label><label>ZIP code<input required name="postalCode" autoComplete="postal-code"/></label></div></div></section>
+          <section><p className="step-number">03</p><div><h2>Payment information</h2><p className="demo-note">Simulation only: payment values are cleared on submit and are not sent, saved, or charged. Use dummy values only; never enter a real card.</p><div className="field-grid"><label>Name on card<input data-payment-field required type="text" autoComplete="off" placeholder="Demo Collector"/></label><label>Card number<input data-payment-field required type="text" inputMode="numeric" autoComplete="off" maxLength={23} pattern="[0-9 ]{12,23}" placeholder="4242 4242 4242 4242"/></label><label>Expiration date<input data-payment-field required type="text" autoComplete="off" pattern="(0[1-9]|1[0-2])\s*/?\s*[0-9]{2}" placeholder="MM / YY"/></label><label>Security code<input data-payment-field required type="text" inputMode="numeric" autoComplete="off" maxLength={4} pattern="[0-9]{3,4}" placeholder="123"/></label></div></div></section>
         </div>
         <aside className="order-summary"><p className="eyebrow">Order summary</p><h2>{cart.reduce((count, item) => count + item.quantity, 0)} items</h2>{cart.map((item) => <div className="summary-item" key={item.product.id}><ProductVisual product={item.product} size="mini" /><div><strong>{item.product.name}</strong><span>Qty {item.quantity}</span></div><b>${(item.product.price * item.quantity).toFixed(2)}</b></div>)}<div className="summary-total"><p><span>Subtotal</span><strong>${subtotal.toFixed(2)}</strong></p><p><span>Shipping</span><strong>{shipping === 0 ? "Free" : `$${shipping.toFixed(2)}`}</strong></p><p><span>Total</span><strong>${(subtotal + shipping).toFixed(2)}</strong></p></div>{error && <p className="account-message error-message" role="alert" style={{ background: "#fce8e6", color: "#9a1b12" }}>{error}</p>}<button className="button primary" type="submit" disabled={submitting}>{submitting ? "Saving..." : "Place demo order"}</button></aside>
       </form>

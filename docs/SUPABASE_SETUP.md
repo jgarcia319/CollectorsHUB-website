@@ -42,4 +42,4 @@ In **Authentication → URL Configuration**, set the local site URL to `http://l
 4. Add an item to the cart and submit a demo order while signed in. It should appear on `/orders` after a reload.
 5. In Supabase **Table Editor**, verify the records appear under `profiles`, `wishlist_items`, `orders`, and `order_items`.
 
-Guest demo orders are kept only in the current browser session. The checkout does not request or store payment-card details, charge a customer, reserve stock, or create a shipment. Product names and prices still come from the local prototype catalog, so connect authoritative inventory and a payment provider before accepting real orders.
+Guest demo orders are kept only in the current browser session. The checkout's payment fields are simulation-only: their values are cleared on submit and are never sent to Supabase or saved. The demo order stores contact/shipping details and product snapshots, but does not charge a customer, reserve stock, or create a shipment. Product names and prices still come from the local prototype catalog, so connect authoritative inventory and a payment provider before accepting real orders.
