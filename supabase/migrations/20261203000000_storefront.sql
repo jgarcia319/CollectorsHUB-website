@@ -27,6 +27,14 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+insert into public.profiles (id, full_name, email)
+select
+  id,
+  coalesce(raw_user_meta_data ->> 'full_name', ''),
+  coalesce(email, '')
+from auth.users
+on conflict (id) do nothing;
+
 alter table public.profiles enable row level security;
 
 create policy "Users can read their own profile"
@@ -204,12 +212,12 @@ begin
   )
   select
     new_order_id,
-    item ->> 'product_id',
-    item ->> 'product_name',
-    item ->> 'category',
-    (item ->> 'unit_price')::numeric(10, 2),
-    (item ->> 'quantity')::integer
-  from jsonb_array_elements(p_items);
+    order_item.value ->> 'product_id',
+    order_item.value ->> 'product_name',
+    order_item.value ->> 'category',
+    (order_item.value ->> 'unit_price')::numeric(10, 2),
+    (order_item.value ->> 'quantity')::integer
+  from jsonb_array_elements(p_items) as order_item(value);
 
   return new_order_id;
 end;

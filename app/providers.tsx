@@ -113,7 +113,9 @@ export default function Providers({ children }: { children: ReactNode }) {
     if (!supabase) return;
 
     let active = true;
-    const loadAccountData = async (userId: string) => {
+    let activeUserId: string | null | undefined;
+    let requestVersion = 0;
+    const loadAccountData = async (userId: string, version: number) => {
       setOrdersReady(false);
       const [{ data: wishlist, error: wishlistError }, { data: orderRows, error: ordersError }] = await Promise.all([
         supabase.from("wishlist_items").select("product_id").eq("user_id", userId),
@@ -124,14 +126,16 @@ export default function Providers({ children }: { children: ReactNode }) {
       ]);
       if (wishlistError) throw wishlistError;
       if (ordersError) throw ordersError;
+      if (!active || version !== requestVersion) return;
 
       const remoteIds = (wishlist ?? []).map((item) => item.product_id);
       const localIds: string[] = JSON.parse(localStorage.getItem("collectorshub-saved") ?? "[]");
       const mergedIds = Array.from(new Set([...remoteIds, ...localIds]));
       const idsToSave = mergedIds.filter((id) => !remoteIds.includes(id));
       if (idsToSave.length) {
-        const { error } = await supabase.from("wishlist_items").insert(
-          idsToSave.map((product_id) => ({ user_id: userId, product_id }))
+        const { error } = await supabase.from("wishlist_items").upsert(
+          idsToSave.map((product_id) => ({ user_id: userId, product_id })),
+          { onConflict: "user_id,product_id", ignoreDuplicates: true }
         );
         if (error) throw error;
       }
@@ -153,7 +157,7 @@ export default function Providers({ children }: { children: ReactNode }) {
         itemsByOrder.set(row.order_id, items);
       }
 
-      if (!active) return;
+      if (!active || version !== requestVersion) return;
       setSavedIds(mergedIds);
       setOrders((orderRows ?? []).map((row) => ({
         id: row.id,
@@ -171,24 +175,40 @@ export default function Providers({ children }: { children: ReactNode }) {
       setOrdersReady(true);
     };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
-      const user = session?.user;
-      if (!user) {
+    const handleUserChange = (user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null) => {
+      const userId = user?.id ?? null;
+      if (userId === activeUserId) {
+        setAuthReady(true);
+        if (!user) setOrdersReady(true);
+        return;
+      }
+
+      activeUserId = userId;
+      const version = ++requestVersion;
+      if (user === null) {
         setAccount(null);
-        setSavedIds((current) => current.length ? current : []);
+        setSavedIds([]);
         setOrders([]);
         setOrdersReady(true);
         setAuthReady(true);
         return;
       }
+
       setAccount(accountFromUser(user));
+      setSavedIds([]);
+      setOrders([]);
+      setOrdersReady(false);
       setAuthReady(true);
-      void loadAccountData(user.id).catch((error: unknown) => {
-        if (active) {
+      void loadAccountData(user.id, version).catch((error: unknown) => {
+        if (active && version === requestVersion) {
           setOrdersReady(true);
           setStoreError(error instanceof Error ? `Could not load your account data: ${error.message}` : "Could not load your account data.");
         }
       });
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
+      handleUserChange(session?.user ?? null);
     });
 
     void supabase.auth.getSession().then(({ data, error }) => {
@@ -199,19 +219,7 @@ export default function Providers({ children }: { children: ReactNode }) {
         setOrdersReady(true);
         return;
       }
-      const user = data.session?.user;
-      if (user) {
-        setAccount(accountFromUser(user));
-        void loadAccountData(user.id).catch((loadError: unknown) => {
-          if (active) {
-            setOrdersReady(true);
-            setStoreError(loadError instanceof Error ? `Could not load your account data: ${loadError.message}` : "Could not load your account data.");
-          }
-        });
-      } else {
-        setOrdersReady(true);
-      }
-      setAuthReady(true);
+      handleUserChange(data.session?.user ?? null);
     });
 
     return () => {
@@ -287,11 +295,12 @@ export default function Providers({ children }: { children: ReactNode }) {
       const next = wasSaved ? savedIds.filter((savedId) => savedId !== id) : [...savedIds, id];
       setSavedIds(next);
       if (supabase && account) {
+        const userId = account.id;
         const request = wasSaved
-          ? supabase.from("wishlist_items").delete().eq("user_id", account.id).eq("product_id", id)
-          : supabase.from("wishlist_items").insert({ user_id: account.id, product_id: id });
+          ? supabase.from("wishlist_items").delete().eq("user_id", userId).eq("product_id", id)
+          : supabase.from("wishlist_items").insert({ user_id: userId, product_id: id });
         void request.then(({ error }) => {
-          if (!error) return;
+          if (!error || account?.id !== userId) return;
           setSavedIds((current) => wasSaved
             ? Array.from(new Set([...current, id]))
             : current.filter((savedId) => savedId !== id));

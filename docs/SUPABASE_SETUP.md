@@ -16,6 +16,8 @@ This project uses Supabase Auth and Postgres for accounts, wishlists, and demo o
 
 The migration creates a profile row for each new Auth user, private wishlist and order tables, row-level security policies, and a transaction that stores demo orders and their line items together.
 
+If you already ran the original migration before this fix, also run [`supabase/migrations/20261203000001_fix_existing_accounts_and_orders.sql`](../supabase/migrations/20261203000001_fix_existing_accounts_and_orders.sql) once in SQL Editor. It creates missing profile rows for existing Auth users and updates the demo-order function.
+
 ## 3. Connect the local app
 
 1. In the repository root, copy `.env.example` to `.env.local`.
